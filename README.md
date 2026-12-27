@@ -38,6 +38,7 @@ og-preview <url-or-localhost> [options]
 | `https://example.com` | unchanged |
 | `localhost:3000` | `http://localhost:3000` |
 | `127.0.0.1:8080` | `http://127.0.0.1:8080` |
+| `[::1]:3000` | `http://[::1]:3000` |
 | `:3000` | `http://localhost:3000` |
 | `example.com` | `https://example.com` |
 
@@ -110,7 +111,7 @@ For each resolved `og:image` / `twitter:image`:
 | `missing_twitter_card` | warn | No `twitter:card` |
 | `invalid_twitter_card` | error | Unknown `twitter:card` value |
 | `broken_image` | error | 4xx/5xx, network failure, or non-image content-type |
-| `localhost_image` | warn | Image URL is localhost / 127.0.0.1 (fine locally; not for production crawlers) |
+| `localhost_image` | warn | Image URL is localhost / 127.0.0.1 / ::1 / 0.0.0.0 / `*.local` (fine locally; not for production crawlers) |
 | `title_truncated` | warn | Title longer than platform limit |
 | `description_truncated` | warn | Description longer than platform limit |
 | `image_undersized` | warn / error | Below recommended minimum dimensions |

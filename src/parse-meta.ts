@@ -4,9 +4,12 @@ import type { ExtractedMetadata } from "./types.js";
  * Extract Open Graph, Twitter Card, and HTML fallback metadata from HTML.
  */
 export function parseMetadata(html: string, finalUrl: string): ExtractedMetadata {
-  const metas = collectMetaTags(html);
-  const title = extractTitle(html);
-  const canonical = extractCanonical(html);
+  const cleaned = stripIgnoredRegions(html);
+  const metas = collectMetaTags(cleaned);
+  const title = extractTitle(cleaned);
+  const canonical = extractCanonical(cleaned);
+  const baseHref = extractBaseHref(cleaned, finalUrl);
+  const resolveAgainst = baseHref ?? finalUrl;
 
   const ogImage = getProp(metas, "og:image") ?? getProp(metas, "og:image:url");
   const twitterImage =
@@ -18,11 +21,11 @@ export function parseMetadata(html: string, finalUrl: string): ExtractedMetadata
     og: {
       title: getProp(metas, "og:title"),
       description: getProp(metas, "og:description"),
-      image: resolveUrl(ogImage, finalUrl),
+      image: resolveUrl(ogImage, resolveAgainst),
       imageWidth: toInt(getProp(metas, "og:image:width")),
       imageHeight: toInt(getProp(metas, "og:image:height")),
       imageAlt: getProp(metas, "og:image:alt"),
-      url: resolveUrl(getProp(metas, "og:url"), finalUrl),
+      url: resolveUrl(getProp(metas, "og:url"), resolveAgainst),
       type: getProp(metas, "og:type"),
       siteName: getProp(metas, "og:site_name"),
     },
@@ -30,14 +33,14 @@ export function parseMetadata(html: string, finalUrl: string): ExtractedMetadata
       card: getNameOrProp(metas, "twitter:card"),
       title: getNameOrProp(metas, "twitter:title"),
       description: getNameOrProp(metas, "twitter:description"),
-      image: resolveUrl(twitterImage, finalUrl),
+      image: resolveUrl(twitterImage, resolveAgainst),
       site: getNameOrProp(metas, "twitter:site"),
       creator: getNameOrProp(metas, "twitter:creator"),
     },
     html: {
       title,
       description: getName(metas, "description"),
-      canonical: resolveUrl(canonical, finalUrl),
+      canonical: resolveUrl(canonical, resolveAgainst),
     },
   };
 }
@@ -48,9 +51,18 @@ interface MetaTag {
   content?: string;
 }
 
+/** Remove comments / script / style so fake meta strings inside them are ignored. */
+function stripIgnoredRegions(html: string): string {
+  return html
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<script\b(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<style\b(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?<\/style>/gi, "");
+}
+
 function collectMetaTags(html: string): MetaTag[] {
   const tags: MetaTag[] = [];
-  const re = /<meta\b[^>]*>/gi;
+  // Allow quoted attribute values to contain `>` (valid in HTML).
+  const re = /<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
   let match: RegExpExecArray | null;
   while ((match = re.exec(html)) !== null) {
     const tag = match[0];
@@ -82,13 +94,25 @@ function extractTitle(html: string): string | undefined {
 }
 
 function extractCanonical(html: string): string | undefined {
-  const re = /<link\b[^>]*>/gi;
+  const re = /<link\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
   let match: RegExpExecArray | null;
   while ((match = re.exec(html)) !== null) {
     const tag = match[0];
     const rel = attr(tag, "rel");
     if (rel && rel.toLowerCase().split(/\s+/).includes("canonical")) {
       return attr(tag, "href");
+    }
+  }
+  return undefined;
+}
+
+function extractBaseHref(html: string, finalUrl: string): string | undefined {
+  const re = /<base\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(html)) !== null) {
+    const href = attr(match[0], "href");
+    if (href) {
+      return resolveUrl(href, finalUrl);
     }
   }
   return undefined;
@@ -142,12 +166,31 @@ function decodeHtmlEntities(text: string): string {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&apos;/g, "'")
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) =>
-      String.fromCodePoint(Number.parseInt(hex, 16)),
-    )
-    .replace(/&#(\d+);/g, (_, dec: string) =>
-      String.fromCodePoint(Number.parseInt(dec, 10)),
-    );
+    .replace(/&#x([0-9a-f]+);/gi, (match, hex: string) => {
+      const code = Number.parseInt(hex, 16);
+      return codePointToChar(code) ?? match;
+    })
+    .replace(/&#(\d+);/g, (match, dec: string) => {
+      const code = Number.parseInt(dec, 10);
+      return codePointToChar(code) ?? match;
+    });
+}
+
+/** Avoid RangeError from String.fromCodePoint on hostile / malformed entities. */
+function codePointToChar(code: number): string | undefined {
+  if (
+    !Number.isInteger(code) ||
+    code < 0 ||
+    code > 0x10ffff ||
+    (code >= 0xd800 && code <= 0xdfff)
+  ) {
+    return undefined;
+  }
+  try {
+    return String.fromCodePoint(code);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Effective title/description used by social platforms. */

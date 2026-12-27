@@ -25,7 +25,12 @@ async function main(): Promise<void> {
     return;
   }
   if (!options.target) {
-    console.error(`Missing URL.\n\n${usage()}`);
+    const message = `Missing URL.\n\n${usage()}`;
+    if (options.json) {
+      console.log(JSON.stringify({ error: "Missing URL" }, null, 2));
+    } else {
+      console.error(message);
+    }
     process.exitCode = 1;
     return;
   }

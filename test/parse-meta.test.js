@@ -61,4 +61,57 @@ describe("parseMetadata", () => {
       "https://example.com/img.png",
     );
   });
+
+  it("handles quote styles, case, order, entities, and > in values", () => {
+    const html = `<html><head>
+      <META PROPERTY="OG:TITLE" CONTENT="A &amp; B &#39;q&#x27; &quot;d&quot; a > b">
+      <meta content="Order Desc" property="og:description">
+      <meta property='og:image' content='//cdn.example.com/img.png'>
+    </head></html>`;
+    const meta = parseMetadata(html, "https://example.com/blog/post/");
+    assert.equal(meta.og.title, `A & B 'q' "d" a > b`);
+    assert.equal(meta.og.description, "Order Desc");
+    assert.equal(meta.og.image, "https://cdn.example.com/img.png");
+  });
+
+  it("ignores fake meta tags inside comments, script, and style", () => {
+    const html = `<html><head>
+      <!-- <meta property="og:title" content="Comment"> -->
+      <script>var x = '<meta property="og:title" content="Script">';</script>
+      <style>.x{content:'<meta property="og:title" content="Style">';}</style>
+      <meta property="og:title" content="Real">
+    </head></html>`;
+    const meta = parseMetadata(html, "https://example.com/");
+    assert.equal(meta.og.title, "Real");
+  });
+
+  it("resolves relative URLs against <base href>", () => {
+    const html = `<html><head>
+      <base href="https://cdn.example.com/assets/">
+      <meta property="og:image" content="img.png">
+      <link rel="canonical" href="/page">
+    </head></html>`;
+    const meta = parseMetadata(html, "https://example.com/blog/");
+    assert.equal(meta.og.image, "https://cdn.example.com/assets/img.png");
+    assert.equal(meta.html.canonical, "https://cdn.example.com/page");
+  });
+
+  it("does not throw on invalid numeric HTML entities", () => {
+    const html = `<html><head>
+      <meta property="og:title" content="&#x110000; &#999999999; ok">
+    </head></html>`;
+    const meta = parseMetadata(html, "https://example.com/");
+    assert.match(meta.og.title ?? "", /ok/);
+  });
+
+  it("parses multiline meta tags", () => {
+    const html = `<html><head>
+      <meta
+        property="og:title"
+        content="Multiline"
+      >
+    </head></html>`;
+    const meta = parseMetadata(html, "https://example.com/");
+    assert.equal(meta.og.title, "Multiline");
+  });
 });

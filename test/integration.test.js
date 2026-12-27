@@ -189,6 +189,25 @@ describe("localhost integration", () => {
     assert.equal(payload.previews.length, 1);
     assert.equal(payload.previews[0].platform, "discord");
   });
+
+  it("CLI --json missing URL stays machine-readable on stdout", async () => {
+    const { stdout, stderr, code } = await runCli(["--json"]);
+    assert.equal(code, 1);
+    assert.equal(stderr, "");
+    const payload = JSON.parse(stdout);
+    assert.equal(payload.error, "Missing URL");
+  });
+
+  it("CLI --json keeps stderr clean on invalid URL", async () => {
+    const { stdout, stderr, code } = await runCli([
+      "not a valid url!!!",
+      "--json",
+    ]);
+    assert.equal(code, 1);
+    assert.equal(stderr, "");
+    const payload = JSON.parse(stdout);
+    assert.match(payload.error, /Invalid URL/);
+  });
 });
 
 function runCli(args) {
