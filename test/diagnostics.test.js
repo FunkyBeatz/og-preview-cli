@@ -97,6 +97,37 @@ describe("buildDiagnostics", () => {
     assert.ok(diags.some((d) => d.code === "localhost_image" && d.severity === "warn"));
   });
 
+  it("warns on *.local and 0.0.0.0 image hosts", () => {
+    for (const image of [
+      "http://0.0.0.0:3000/og.png",
+      "http://myapp.local/og.png",
+      "http://[::1]/og.png",
+    ]) {
+      const meta = baseMeta({
+        og: { title: "T", description: "D", image },
+        twitter: { card: "summary_large_image", image: undefined },
+      });
+      const diags = buildDiagnostics(
+        meta,
+        {
+          og: {
+            url: image,
+            ok: true,
+            width: 1200,
+            height: 630,
+            aspectRatio: 1.905,
+            byteSize: 50_000,
+          },
+        },
+        ["discord"],
+      );
+      assert.ok(
+        diags.some((d) => d.code === "localhost_image"),
+        `expected localhost_image for ${image}`,
+      );
+    }
+  });
+
   it("flags invalid twitter:card", () => {
     const meta = baseMeta({ twitter: { card: "nope", image: "https://example.com/og.png" } });
     const diags = buildDiagnostics(

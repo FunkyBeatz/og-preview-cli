@@ -92,9 +92,12 @@ function parsePlatform(value: string | undefined): Platform {
 }
 
 function parseTimeout(value: string | undefined): number {
-  const n = Number.parseInt(value ?? "", 10);
-  if (!Number.isFinite(n) || n <= 0) {
+  if (!value || !/^\d+$/.test(value)) {
     throw new Error(`Invalid --timeout value "${value ?? ""}".`);
+  }
+  const n = Number.parseInt(value, 10);
+  if (!Number.isSafeInteger(n) || n <= 0) {
+    throw new Error(`Invalid --timeout value "${value}".`);
   }
   return n;
 }

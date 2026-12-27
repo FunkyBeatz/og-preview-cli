@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { EffectivePreview, PreviewResult } from "./types.js";
 import { formatAspectRatio, formatBytes } from "./probe-image.js";
 
@@ -145,11 +146,15 @@ export function buildHtmlPreview(result: PreviewResult): string {
 
 function renderCard(preview: EffectivePreview): string {
   const img = preview.image;
+  const safeImageUrl = sanitizeHttpUrl(preview.imageUrl);
   let media: string;
-  if (preview.imageUrl && img?.ok) {
-    media = `<div class="media"><img src="${escapeAttr(preview.imageUrl)}" alt=""></div>`;
+  if (safeImageUrl && img?.ok) {
+    media = `<div class="media"><img src="${escapeAttr(safeImageUrl)}" alt=""></div>`;
   } else if (preview.imageUrl) {
-    media = `<div class="media"><div class="placeholder">Image failed<br>${escapeHtml(img?.error ?? "unreachable")}</div></div>`;
+    const reason = !safeImageUrl
+      ? "blocked non-http(s) image URL"
+      : (img?.error ?? "unreachable");
+    media = `<div class="media"><div class="placeholder">Image failed<br>${escapeHtml(reason)}</div></div>`;
   } else {
     media = `<div class="media"><div class="placeholder">No image</div></div>`;
   }
@@ -195,6 +200,20 @@ function escapeAttr(value: string): string {
   return escapeHtml(value).replace(/'/g, "&#39;");
 }
 
+/** Only allow http(s) image URLs in the HTML preview (blocks javascript:/data: XSS). */
+export function sanitizeHttpUrl(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.href;
+    }
+  } catch {
+    /* ignore */
+  }
+  return undefined;
+}
+
 export async function writeHtmlPreview(
   result: PreviewResult,
   filePath?: string,
@@ -209,22 +228,32 @@ export async function writeHtmlPreview(
   return out;
 }
 
+/**
+ * Open a local file in the default browser without a shell.
+ * Uses execFile + pathToFileURL / PowerShell so paths cannot inject commands.
+ */
 export async function openInBrowser(filePath: string): Promise<void> {
   const { execFile } = await import("node:child_process");
   const { promisify } = await import("node:util");
   const execFileAsync = promisify(execFile);
   const platform = process.platform;
-  const target = filePath.startsWith("file:")
-    ? filePath
-    : `file://${filePath}`;
+  const fileUrl = pathToFileURL(filePath).href;
 
   try {
     if (platform === "darwin") {
-      await execFileAsync("open", [target]);
+      await execFileAsync("open", [fileUrl]);
     } else if (platform === "win32") {
-      await execFileAsync("cmd", ["/c", "start", "", target]);
+      // Avoid cmd.exe metacharacter injection; JSON.stringify quotes for PowerShell.
+      await execFileAsync("powershell.exe", [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        `Start-Process ${JSON.stringify(fileUrl)}`,
+      ]);
     } else {
-      await execFileAsync("xdg-open", [target]);
+      await execFileAsync("xdg-open", [fileUrl]);
     }
   } catch {
     // Opening a browser is best-effort in headless CI/cloud environments.

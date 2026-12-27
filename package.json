@@ -4,7 +4,7 @@
   "description": "Preview Open Graph and Twitter Card metadata for X, Discord, and LinkedIn before deploy",
   "type": "module",
   "license": "MIT",
-  "author": "Webfrens",
+  "author": "FunkyBeatz",
   "keywords": [
     "open-graph",
     "og",
@@ -37,7 +37,7 @@
     "README.md"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node -e \"import('node:fs').then((fs)=>fs.chmodSync('dist/cli.js',0o755))\"",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node --test test/**/*.test.js",
     "prepare": "npm run build",

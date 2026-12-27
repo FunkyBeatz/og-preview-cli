@@ -173,28 +173,40 @@ export function readImageDimensions(buffer: Buffer): Dimensions | null {
 
 function readJpegDimensions(buffer: Buffer): { width: number; height: number } | null {
   let offset = 2;
-  while (offset < buffer.length - 9) {
+  while (offset < buffer.length - 1) {
+    // Skip fill bytes (0xFF padding before a marker).
     if (buffer[offset] !== 0xff) {
       offset += 1;
       continue;
     }
+    while (offset < buffer.length - 1 && buffer[offset + 1] === 0xff) {
+      offset += 1;
+    }
+    if (offset >= buffer.length - 1) break;
+
     const marker = buffer[offset + 1];
-    if (marker === 0xd8 || marker === 0xd9) {
+    // Standalone markers without a length field.
+    if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) {
       offset += 2;
       continue;
     }
-    // SOF0 / SOF1 / SOF2
-    if (
-      marker === 0xc0 ||
-      marker === 0xc1 ||
-      marker === 0xc2 ||
-      marker === 0xc3
-    ) {
+    // Entropy-coded data start — give up looking for SOF.
+    if (marker === 0xda) {
+      return null;
+    }
+    // SOF0 / SOF1 / SOF2 / SOF3 (baseline / extended / progressive / lossless)
+    if (marker >= 0xc0 && marker <= 0xc3) {
+      if (offset + 8 >= buffer.length) return null;
       const height = buffer.readUInt16BE(offset + 5);
       const width = buffer.readUInt16BE(offset + 7);
-      return { width, height };
+      if (width > 0 && height > 0) return { width, height };
+      return null;
     }
+
+    if (offset + 3 >= buffer.length) return null;
     const length = buffer.readUInt16BE(offset + 2);
+    // Segment length includes the 2 length bytes; values < 2 are corrupt.
+    if (length < 2) return null;
     offset += 2 + length;
   }
   return null;
@@ -232,16 +244,16 @@ function readWebpDimensions(
 function readSvgDimensions(
   text: string,
 ): { width: number; height: number } | null {
-  const widthAttr = text.match(/\bwidth\s*=\s*["']?\s*([0-9.]+)/i);
-  const heightAttr = text.match(/\bheight\s*=\s*["']?\s*([0-9.]+)/i);
-  if (widthAttr && heightAttr) {
-    const width = Number.parseFloat(widthAttr[1]);
-    const height = Number.parseFloat(heightAttr[1]);
-    if (width > 0 && height > 0) return { width, height };
+  const widthAttr = text.match(/\bwidth\s*=\s*["']?\s*([^"'\s>]+)/i);
+  const heightAttr = text.match(/\bheight\s*=\s*["']?\s*([^"'\s>]+)/i);
+  const width = widthAttr ? parseSvgLength(widthAttr[1]) : undefined;
+  const height = heightAttr ? parseSvgLength(heightAttr[1]) : undefined;
+  if (width !== undefined && height !== undefined) {
+    return { width, height };
   }
 
   const viewBox = text.match(
-    /\bviewBox\s*=\s*["']?\s*([0-9.\s-]+)/i,
+    /\bviewBox\s*=\s*["']?\s*([0-9.\s,-]+)/i,
   );
   if (viewBox) {
     const parts = viewBox[1].trim().split(/[\s,]+/).map(Number.parseFloat);
@@ -250,6 +262,14 @@ function readSvgDimensions(
     }
   }
   return null;
+}
+
+/** Accept unitless or px lengths; reject % and other relative units. */
+function parseSvgLength(raw: string): number | undefined {
+  const m = raw.trim().match(/^([0-9]*\.?[0-9]+)\s*(px)?$/i);
+  if (!m) return undefined;
+  const n = Number.parseFloat(m[1]);
+  return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
 export function formatBytes(bytes: number): string {
