@@ -1,0 +1,58 @@
+{
+  "name": "og-preview",
+  "version": "1.0.0",
+  "description": "Preview Open Graph and Twitter Card metadata for X, Discord, and LinkedIn before deploy",
+  "type": "module",
+  "license": "MIT",
+  "author": "Webfrens",
+  "keywords": [
+    "open-graph",
+    "og",
+    "twitter-card",
+    "meta",
+    "preview",
+    "cli",
+    "seo",
+    "discord",
+    "linkedin",
+    "x"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "og-preview": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test test/**/*.test.js",
+    "prepare": "npm run build",
+    "prepublishOnly": "npm run build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FunkyBeatz/og-preview-cli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/FunkyBeatz/og-preview-cli/issues"
+  },
+  "homepage": "https://github.com/FunkyBeatz/og-preview-cli#readme",
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}
