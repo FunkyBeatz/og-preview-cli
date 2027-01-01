@@ -17,13 +17,6 @@ npx github:FunkyBeatz/og-preview-cli https://example.com --platform x
 
 No install needed. Requires Node.js 18+ and git (first run clones the repo and may take a bit longer).
 
-Optional global install:
-
-```bash
-npm install -g github:FunkyBeatz/og-preview-cli
-og-preview localhost:3000
-```
-
 ## When you need this
 
 - You just shipped a landing page and the Slack/Discord/X preview is blank, wrong, or still showing yesterday's title.
@@ -72,6 +65,7 @@ By default you also get Discord and LinkedIn cards in the same run.
 | `npx: command not found` | Install [Node.js 18+](https://nodejs.org), then reopen your terminal and retry. |
 | `git: command not found` / clone fails | Install [git](https://git-scm.com), then retry. `npx github:` clones the repo. |
 | First `npx github:` run is slow | Expected: git clone + npm install. A built `dist/` is committed; later runs reuse the cache. |
+| `npm install -g github:...` then `og-preview` is missing / broken | Current npm often symlinks git globals to a temp clone that gets deleted. Prefer `npx github:...`, or see Power user for a pack-based global install. |
 | Could not reach `localhost` / connection refused | Start your dev server first, then use the same port (`localhost:3000`, `:5173`, etc.). |
 | `broken_image` or `localhost_image` warning | Fix a 404/`og:image` URL, or for production use a public image host (localhost images are fine for local checks only). |
 | `Request timed out` | Raise the limit: `npx github:FunkyBeatz/og-preview-cli localhost:3000 --timeout 30000` (default is `10000` ms). |
@@ -155,6 +149,16 @@ npx github:FunkyBeatz/og-preview-cli https://staging.example.com --strict --json
 ```
 
 `--strict` exits non-zero when any warning or error is present (including localhost image reminders on local URLs). Point CI at a public staging URL.
+
+### Optional global install
+
+`npx github:...` is the supported path. If you want a permanent `og-preview` on your PATH, pack then install the tarball (avoids an npm bug where `npm install -g github:...` can symlink to a deleted temp clone):
+
+```bash
+npm pack github:FunkyBeatz/og-preview-cli
+npm install -g ./og-preview-cli-*.tgz
+og-preview localhost:3000
+```
 
 ### Library API
 
