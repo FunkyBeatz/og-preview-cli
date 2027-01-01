@@ -18,6 +18,42 @@ npx github:FunkyBeatz/og-preview-cli https://example.com --platform x
 
 No install needed. Requires Node.js 18+ and git (first run clones the repo and may take a bit longer).
 
+## What you need
+
+- **Node.js 18 or newer** (see `engines` in `package.json`).
+- **git** installed and on your PATH. `npx github:...` clones this repo.
+- **A page to check**: a public URL, or a local app already running (for example `localhost:3000` or `localhost:5173`).
+- **Nothing else.** No `npm install` beforehand, no account, no API key.
+- **Internet** is needed for the first `npx github:` download, for checking public URLs, and for probing remote `og:image` hosts. After the first download, checking a localhost page whose images are also local works offline.
+
+## Try it in 30 seconds
+
+No local server required. From any folder:
+
+```bash
+npx github:FunkyBeatz/og-preview-cli https://github.com --platform x
+```
+
+Real output (trimmed; GitHub's tags can change over time):
+
+```
+og-preview → https://github.com/
+
+┌─ X (Twitter) ─────────────────────────────────────
+│ Title  GitHub · Change is constant. GitHub keeps you ahead. · GitHub
+│ Desc   Join the world's most widely adopted, AI-powered developer platform where millions of developers, businesses, and the largest open source community build software that advances humanity.
+│ Domain github.com
+│ Card   summary_large_image
+│ Image  OK 1200×630 (1.91:1), 123.6 KB
+│ ✓ No issues for this platform
+└──────────────────────────────────────────────────
+
+Diagnostics
+  ✓ X title length OK (61/70)
+  ✓ X description length OK (186/200)
+  ✓ X image aspect ratio OK (1.91:1)
+```
+
 ## When you need this
 
 - You just shipped a landing page and the Slack/Discord/X preview is blank, wrong, or still showing yesterday's title.
@@ -64,12 +100,17 @@ By default you also get Discord and LinkedIn cards in the same run.
 | What happened | Quick fix |
 | --- | --- |
 | `npx: command not found` | Install [Node.js 18+](https://nodejs.org), then reopen your terminal and retry. |
-| `git: command not found` / clone fails | Install [git](https://git-scm.com), then retry. `npx github:` clones the repo. |
+| `git: command not found` / clone fails / Windows `'git' is not recognized...` | Install [git](https://git-scm.com), reopen the terminal so it is on PATH, then retry. `npx github:` clones the repo. |
+| PowerShell: `running scripts is disabled on this system` (loads `npx.ps1`) | Run once for your user: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. Or call `npx.cmd` instead of `npx`. |
+| PowerShell splits a URL at `&` or mishandles `?` | Quote the URL: `npx github:FunkyBeatz/og-preview-cli "https://example.com/page?utm=1&ref=2"`. |
+| `npx og-preview` runs a different tool (`start` / "OG preview server"), not this CLI | The npm name `og-preview` belongs to another package. Use `npx github:FunkyBeatz/og-preview-cli`. |
+| `npm error No versions available for og-preview-cli` | That looks up the npm registry. This project is GitHub-only: use `npx github:FunkyBeatz/og-preview-cli`. |
 | First `npx github:` run is slow | Expected: git clone + npm install. A built `dist/` is committed; later runs reuse the cache. |
 | `npm install -g github:...` then `og-preview` is missing / broken | Current npm often symlinks git globals to a temp clone that gets deleted. Prefer `npx github:...`, or see Power user for a pack-based global install. |
-| Could not reach `localhost` / connection refused | Start your dev server first, then use the same port (`localhost:3000`, `:5173`, etc.). |
-| `broken_image` or `localhost_image` warning | Fix a 404/`og:image` URL, or for production use a public image host (localhost images are fine for local checks only). |
-| `Request timed out` | Raise the limit: `npx github:FunkyBeatz/og-preview-cli localhost:3000 --timeout 30000` (default is `10000` ms). |
+| `Error: Could not reach http://localhost:.../. Is your local development server running?` | Start your dev server first, then use the same host and port (`localhost:3000`, `:5173`, etc.). |
+| Page loads but tags look empty: `Missing og:image (and twitter:image)`, missing description / `twitter:card` | Add Open Graph (and ideally Twitter Card) meta tags. The CLI still shows `<title>` when present; it does not invent OG fields. |
+| `broken_image` / image line `FAIL HTTP 404...` or `localhost_image` warning | Fix a 404/`og:image` URL, or for production use a public image host (localhost images are fine for local checks only). |
+| `Error: Request timed out fetching ...` | Raise the limit: `npx github:FunkyBeatz/og-preview-cli localhost:3000 --timeout 30000` (default is `10000` ms). |
 
 <details>
 <summary><strong>Power user flags, diagnostics &amp; API (click to expand)</strong></summary>
