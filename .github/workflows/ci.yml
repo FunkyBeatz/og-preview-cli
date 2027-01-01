@@ -62,10 +62,10 @@ jobs:
           # Node 22 + npm 11: npm 10.x npx can fail github: installs with
           # "GitFetcher requires an Arborist constructor to pack a tarball".
           node-version: 22
-      - name: Upgrade npm for reliable github: installs
+      - name: Upgrade npm for reliable github installs
         run: npm install -g npm@11
       - name: Smoke test npx github install
         shell: bash
         env:
-          SMOKE_SPEC: github:${{ github.event.pull_request.head.repo.full_name || github.repository }}#${{ github.event.pull_request.head.sha || github.sha }}
+          SMOKE_SPEC: "github:${{ github.event.pull_request.head.repo.full_name || github.repository }}#${{ github.event.pull_request.head.sha || github.sha }}"
         run: node scripts/ci-npx-smoke.mjs
