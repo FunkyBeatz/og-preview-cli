@@ -5,12 +5,15 @@
  * Usage:
  *   SMOKE_SPEC=github:owner/repo#sha node scripts/ci-npx-smoke.mjs
  *   node scripts/ci-npx-smoke.mjs github:owner/repo#sha
+ *
+ * Important: npx must be spawned asynchronously. spawnSync would block the
+ * event loop and deadlock the in-process HTTP fixture server.
  */
 import { createServer } from "node:http";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { deflateSync } from "node:zlib";
 
 const EXPECTED_TITLE = "CI Smoke Product Launch";
@@ -60,12 +63,27 @@ function tinyPng(width = 1200, height = 630) {
 }
 
 function runNpx(args, cacheDir) {
-  return spawnSync("npx", ["--yes", ...args], {
-    encoding: "utf8",
-    env: { ...process.env, npm_config_cache: cacheDir },
-    // Windows needs a shell so npx.cmd resolves.
-    shell: process.platform === "win32",
-    timeout: 300_000,
+  return new Promise((resolve) => {
+    const child = spawn("npx", ["--yes", ...args], {
+      env: { ...process.env, npm_config_cache: cacheDir },
+      // Windows needs a shell so npx.cmd resolves.
+      shell: process.platform === "win32",
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    const timer = setTimeout(() => {
+      child.kill("SIGTERM");
+    }, 300_000);
+    child.on("close", (status, signal) => {
+      clearTimeout(timer);
+      resolve({ status: status ?? 1, signal, stdout, stderr });
+    });
   });
 }
 
@@ -113,13 +131,14 @@ await new Promise((resolve, reject) => {
 });
 
 const { port } = server.address();
-const target = `localhost:${port}`;
+// Prefer 127.0.0.1 so we do not depend on localhost -> ::1 resolution.
+const target = `127.0.0.1:${port}`;
 let failed = false;
 
 try {
   console.log(`smoke spec=${spec} target=${target}`);
 
-  const help = runNpx([spec, "--help"], cacheDir);
+  const help = await runNpx([spec, "--help"], cacheDir);
   if (help.status !== 0) {
     console.error(help.stdout);
     console.error(help.stderr);
@@ -131,7 +150,7 @@ try {
   }
   console.log("help ok");
 
-  const jsonRun = runNpx([spec, target, "--json"], cacheDir);
+  const jsonRun = await runNpx([spec, target, "--json"], cacheDir);
   if (jsonRun.status !== 0) {
     console.error(jsonRun.stdout);
     console.error(jsonRun.stderr);
