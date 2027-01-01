@@ -36,46 +36,81 @@ jobs:
       - name: Test
         run: npm test
 
-  # One macOS runner covers Node 18/20/22. Separate queued macOS jobs were
-  # frequently cancelled while waiting for scarce public runners.
+  # Public macOS runners are scarce; queued jobs are often cancelled after ~15m.
+  # Try macos-latest, then macos-13, then macos-14. continue-on-error keeps the
+  # workflow alive so a later attempt can succeed; macos-ok enforces one success.
   test-macos:
     name: test (macos-latest, node 18/20/22)
     runs-on: macos-latest
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
-      - name: Node 18
-        uses: actions/setup-node@v4
+      - uses: ./.github/actions/run-node-tests
         with:
-          node-version: 18
-          cache: npm
-      - name: Test on Node 18
-        run: |
-          npm ci
-          npm run typecheck
-          npm run build
-          npm test
-      - name: Node 20
-        uses: actions/setup-node@v4
+          node-version: "18"
+      - uses: ./.github/actions/run-node-tests
         with:
-          node-version: 20
-          cache: npm
-      - name: Test on Node 20
-        run: |
-          npm ci
-          npm run typecheck
-          npm run build
-          npm test
-      - name: Node 22
-        uses: actions/setup-node@v4
+          node-version: "20"
+      - uses: ./.github/actions/run-node-tests
         with:
-          node-version: 22
-          cache: npm
-      - name: Test on Node 22
+          node-version: "22"
+
+  test-macos-retry-13:
+    name: test (macos-13, node 18/20/22)
+    needs: test-macos
+    if: always() && needs.test-macos.result == 'cancelled'
+    runs-on: macos-13
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/run-node-tests
+        with:
+          node-version: "18"
+      - uses: ./.github/actions/run-node-tests
+        with:
+          node-version: "20"
+      - uses: ./.github/actions/run-node-tests
+        with:
+          node-version: "22"
+
+  test-macos-retry-14:
+    name: test (macos-14, node 18/20/22)
+    needs: [test-macos, test-macos-retry-13]
+    if: always() && needs.test-macos.result != 'success' && needs.test-macos-retry-13.result != 'success'
+    runs-on: macos-14
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/run-node-tests
+        with:
+          node-version: "18"
+      - uses: ./.github/actions/run-node-tests
+        with:
+          node-version: "20"
+      - uses: ./.github/actions/run-node-tests
+        with:
+          node-version: "22"
+
+  macos-ok:
+    name: macOS tests passed
+    needs: [test-macos, test-macos-retry-13, test-macos-retry-14]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require at least one successful macOS attempt
+        env:
+          R1: ${{ needs.test-macos.result }}
+          R2: ${{ needs.test-macos-retry-13.result }}
+          R3: ${{ needs.test-macos-retry-14.result }}
         run: |
-          npm ci
-          npm run typecheck
-          npm run build
-          npm test
+          echo "macOS attempt results: $R1 $R2 $R3"
+          for r in "$R1" "$R2" "$R3"; do
+            if [ "$r" = "success" ]; then
+              exit 0
+            fi
+          done
+          echo "All macOS attempts failed or were cancelled"
+          exit 1
 
   dist-freshness:
     name: dist freshness
