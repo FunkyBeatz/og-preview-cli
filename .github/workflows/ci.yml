@@ -36,51 +36,46 @@ jobs:
       - name: Test
         run: npm test
 
-  # Chain macOS Node versions with needs so only one job is queued/runnable
-  # at a time (pending macOS matrix siblings were getting cancelled in queue).
-  test-macos-18:
-    name: test (macos-latest, node 18)
+  # One macOS runner covers Node 18/20/22. Separate queued macOS jobs were
+  # frequently cancelled while waiting for scarce public runners.
+  test-macos:
+    name: test (macos-latest, node 18/20/22)
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Node 18
+        uses: actions/setup-node@v4
         with:
           node-version: 18
           cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run build
-      - run: npm test
-
-  test-macos-20:
-    name: test (macos-latest, node 20)
-    needs: test-macos-18
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Test on Node 18
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+          npm test
+      - name: Node 20
+        uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run build
-      - run: npm test
-
-  test-macos-22:
-    name: test (macos-latest, node 22)
-    needs: test-macos-20
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Test on Node 20
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+          npm test
+      - name: Node 22
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run build
-      - run: npm test
+      - name: Test on Node 22
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+          npm test
 
   dist-freshness:
     name: dist freshness
