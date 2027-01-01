@@ -1,8 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { pathToFileURL } from "node:url";
 import {
   buildHtmlPreview,
+  buildOpenBrowserCommand,
   sanitizeHttpUrl,
+  WINDOWS_OPEN_URL_ENV,
 } from "../dist/html-preview.js";
 
 function previewFixture(overrides = {}) {
@@ -111,5 +114,37 @@ describe("sanitizeHttpUrl", () => {
     assert.equal(sanitizeHttpUrl("javascript:alert(1)"), undefined);
     assert.equal(sanitizeHttpUrl("data:image/png;base64,xx"), undefined);
     assert.equal(sanitizeHttpUrl("file:///etc/passwd"), undefined);
+  });
+});
+
+describe("buildOpenBrowserCommand injection safety", () => {
+  const maliciousWindows = String.raw`C:\tmp\$(calc).html`;
+  const maliciousUnix = "a$(whoami)b.html";
+
+  it("Windows keeps the path out of -Command text and only in env", () => {
+    const cmd = buildOpenBrowserCommand("win32", maliciousWindows);
+    const fileUrl = pathToFileURL(maliciousWindows).href;
+    const commandText = cmd.args.join(" ");
+
+    assert.equal(cmd.file, "powershell.exe");
+    assert.equal(cmd.args.includes("-Command"), true);
+    assert.equal(commandText.includes(maliciousWindows), false);
+    assert.equal(commandText.includes("$(calc)"), false);
+    assert.equal(commandText.includes(fileUrl), false);
+    assert.match(
+      commandText,
+      new RegExp(`Start-Process -FilePath \\$env:${WINDOWS_OPEN_URL_ENV}`),
+    );
+    assert.deepEqual(cmd.env, { [WINDOWS_OPEN_URL_ENV]: fileUrl });
+  });
+
+  it("macOS and Linux pass the URL only via argv (no shell, no env)", () => {
+    for (const platform of ["darwin", "linux"]) {
+      const cmd = buildOpenBrowserCommand(platform, maliciousUnix);
+      const fileUrl = pathToFileURL(maliciousUnix).href;
+      assert.equal(cmd.env, undefined);
+      assert.deepEqual(cmd.args, [fileUrl]);
+      assert.equal(cmd.file, platform === "darwin" ? "open" : "xdg-open");
+    }
   });
 });

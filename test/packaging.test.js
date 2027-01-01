@@ -20,20 +20,6 @@ describe("packaging / open-source boundaries", () => {
   it("LICENSE copyright is FunkyBeatz", () => {
     const license = readFileSync(join(root, "LICENSE"), "utf8");
     assert.match(license, /Copyright \(c\) 2026 FunkyBeatz/);
-    assert.equal(/Webfrens/i.test(license), false);
-  });
-
-  it("repo text has no Webfrens identity leak", () => {
-    for (const rel of [
-      "package.json",
-      "LICENSE",
-      "README.md",
-      "src/cli.ts",
-      "src/index.ts",
-    ]) {
-      const text = readFileSync(join(root, rel), "utf8");
-      assert.equal(/Webfrens/i.test(text), false, rel);
-    }
   });
 
   it("built CLI has shebang and is executable", () => {

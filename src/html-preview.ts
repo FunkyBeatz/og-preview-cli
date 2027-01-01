@@ -228,33 +228,65 @@ export async function writeHtmlPreview(
   return out;
 }
 
+/** Env var used on Windows so the file URL never appears in -Command text. */
+export const WINDOWS_OPEN_URL_ENV = "OG_PREVIEW_OPEN_URL";
+
+export interface OpenBrowserCommand {
+  file: string;
+  args: string[];
+  /** Extra env vars merged into the child process env (Windows only). */
+  env?: Record<string, string>;
+}
+
 /**
- * Open a local file in the default browser without a shell.
- * Uses execFile + pathToFileURL / PowerShell so paths cannot inject commands.
+ * Build the execFile invocation used to open a local HTML preview.
+ * Pure / side-effect free so security properties can be unit-tested.
+ *
+ * - darwin / linux: file URL is passed only via argv (no shell).
+ * - win32: file URL is passed only via env; PowerShell -Command text is fixed.
  */
-export async function openInBrowser(filePath: string): Promise<void> {
-  const { execFile } = await import("node:child_process");
-  const { promisify } = await import("node:util");
-  const execFileAsync = promisify(execFile);
-  const platform = process.platform;
+export function buildOpenBrowserCommand(
+  platform: NodeJS.Platform,
+  filePath: string,
+): OpenBrowserCommand {
   const fileUrl = pathToFileURL(filePath).href;
 
-  try {
-    if (platform === "darwin") {
-      await execFileAsync("open", [fileUrl]);
-    } else if (platform === "win32") {
-      // Avoid cmd.exe metacharacter injection; JSON.stringify quotes for PowerShell.
-      await execFileAsync("powershell.exe", [
+  if (platform === "darwin") {
+    return { file: "open", args: [fileUrl] };
+  }
+
+  if (platform === "win32") {
+    return {
+      file: "powershell.exe",
+      args: [
         "-NoProfile",
         "-NonInteractive",
         "-ExecutionPolicy",
         "Bypass",
         "-Command",
-        `Start-Process ${JSON.stringify(fileUrl)}`,
-      ]);
-    } else {
-      await execFileAsync("xdg-open", [fileUrl]);
-    }
+        `Start-Process -FilePath $env:${WINDOWS_OPEN_URL_ENV}`,
+      ],
+      env: { [WINDOWS_OPEN_URL_ENV]: fileUrl },
+    };
+  }
+
+  return { file: "xdg-open", args: [fileUrl] };
+}
+
+/**
+ * Open a local file in the default browser without a shell.
+ * Uses execFile + pathToFileURL / PowerShell env so paths cannot inject commands.
+ */
+export async function openInBrowser(filePath: string): Promise<void> {
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const execFileAsync = promisify(execFile);
+  const command = buildOpenBrowserCommand(process.platform, filePath);
+
+  try {
+    await execFileAsync(command.file, command.args, {
+      env: command.env ? { ...process.env, ...command.env } : process.env,
+    });
   } catch {
     // Opening a browser is best-effort in headless CI/cloud environments.
   }

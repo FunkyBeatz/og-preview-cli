@@ -5,7 +5,7 @@ export { parseMetadata, resolveUrl, effectiveTitle, effectiveDescription, effect
 export { probeImage, readImageDimensions, formatBytes, formatAspectRatio, } from "./probe-image.js";
 export { buildDiagnostics, hasIssues, truncate } from "./diagnostics.js";
 export { buildPreviews, renderTerminal, selectPlatforms } from "./preview.js";
-export { buildHtmlPreview, writeHtmlPreview, sanitizeHttpUrl, openInBrowser, } from "./html-preview.js";
+export { buildHtmlPreview, writeHtmlPreview, sanitizeHttpUrl, buildOpenBrowserCommand, WINDOWS_OPEN_URL_ENV, openInBrowser, } from "./html-preview.js";
 export { runPreview } from "./run.js";
 export { parseArgs, usage } from "./args.js";
 //# sourceMappingURL=index.js.map
