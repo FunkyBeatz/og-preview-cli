@@ -15,7 +15,7 @@ npx github:FunkyBeatz/og-preview-cli localhost:3000
 npx github:FunkyBeatz/og-preview-cli https://example.com --platform x
 ```
 
-No install needed. Requires Node.js 18+ and git (first run builds from source and may take a bit longer).
+No install needed. Requires Node.js 18+ and git (first run clones the repo and may take a bit longer).
 
 Optional global install:
 
@@ -71,7 +71,7 @@ By default you also get Discord and LinkedIn cards in the same run.
 | --- | --- |
 | `npx: command not found` | Install [Node.js 18+](https://nodejs.org), then reopen your terminal and retry. |
 | `git: command not found` / clone fails | Install [git](https://git-scm.com), then retry. `npx github:` clones the repo. |
-| First `npx github:` run is slow | Expected: npm installs TypeScript and runs `prepare` (build). Later runs reuse the cache. |
+| First `npx github:` run is slow | Expected: git clone + npm install. A built `dist/` is committed; later runs reuse the cache. |
 | Could not reach `localhost` / connection refused | Start your dev server first, then use the same port (`localhost:3000`, `:5173`, etc.). |
 | `broken_image` or `localhost_image` warning | Fix a 404/`og:image` URL, or for production use a public image host (localhost images are fine for local checks only). |
 | `Request timed out` | Raise the limit: `npx github:FunkyBeatz/og-preview-cli localhost:3000 --timeout 30000` (default is `10000` ms). |

@@ -33,6 +33,7 @@
   },
   "files": [
     "dist",
+    "scripts",
     "LICENSE",
     "README.md"
   ],
@@ -40,7 +41,7 @@
     "build": "tsc && node -e \"import('node:fs').then((fs)=>fs.chmodSync('dist/cli.js',0o755))\"",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node --test test/**/*.test.js",
-    "prepare": "npm run build",
+    "prepare": "node ./scripts/ensure-built.mjs",
     "prepublishOnly": "npm run build"
   },
   "repository": {
