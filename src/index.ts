@@ -20,8 +20,11 @@ export {
   buildHtmlPreview,
   writeHtmlPreview,
   sanitizeHttpUrl,
+  buildOpenBrowserCommand,
+  WINDOWS_OPEN_URL_ENV,
   openInBrowser,
 } from "./html-preview.js";
+export type { OpenBrowserCommand } from "./html-preview.js";
 export { runPreview } from "./run.js";
 export { parseArgs, usage } from "./args.js";
 export type {

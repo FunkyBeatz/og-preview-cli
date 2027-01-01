@@ -1,5 +1,5 @@
 {
-  "name": "og-preview",
+  "name": "og-preview-cli",
   "version": "1.0.0",
   "description": "Preview Open Graph and Twitter Card metadata for X, Discord, and LinkedIn before deploy",
   "type": "module",
@@ -33,14 +33,15 @@
   },
   "files": [
     "dist",
+    "scripts/ensure-built.mjs",
     "LICENSE",
     "README.md"
   ],
   "scripts": {
     "build": "tsc && node -e \"import('node:fs').then((fs)=>fs.chmodSync('dist/cli.js',0o755))\"",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node --test test/**/*.test.js",
-    "prepare": "npm run build",
+    "test": "npm run build && node ./scripts/run-tests.mjs",
+    "prepare": "node ./scripts/ensure-built.mjs",
     "prepublishOnly": "npm run build"
   },
   "repository": {

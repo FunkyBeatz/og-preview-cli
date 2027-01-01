@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: Test
+        run: npm test
+
+  # One macos-latest runner covers Node 18/20/22. Parallel macOS sibling jobs
+  # blocked the workflow while waiting to be abandoned in the public queue.
+  test-macos:
+    name: test (macos-latest, node 18/20/22)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/run-node-tests
+        with:
+          node-version: "18"
+      - uses: ./.github/actions/run-node-tests
+        with:
+          node-version: "20"
+      - uses: ./.github/actions/run-node-tests
+        with:
+          node-version: "22"
+
+  dist-freshness:
+    name: dist freshness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Rebuild dist
+        run: npm run build
+      - name: Fail if committed dist/ is stale
+        run: git diff --exit-code -- dist/
+
+  npx-smoke:
+    name: npx github smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Node 22 + npm 11: npm 10.x npx can fail github: installs with
+          # "GitFetcher requires an Arborist constructor to pack a tarball".
+          node-version: 22
+      - name: Upgrade npm for reliable github installs
+        run: npm install -g npm@11
+      - name: Smoke test npx github install
+        shell: bash
+        env:
+          SMOKE_SPEC: "github:${{ github.event.pull_request.head.repo.full_name || github.repository }}#${{ github.event.pull_request.head.sha || github.sha }}"
+        run: node scripts/ci-npx-smoke.mjs
