@@ -11,11 +11,18 @@ Paste a URL (even `localhost`) and get a terminal preview of your share card plu
 ## Paste this in your terminal
 
 ```bash
-npx og-preview localhost:3000
-npx og-preview https://example.com --platform x
+npx github:FunkyBeatz/og-preview-cli localhost:3000
+npx github:FunkyBeatz/og-preview-cli https://example.com --platform x
 ```
 
-No install needed. Requires Node.js 18+.
+No install needed. Requires Node.js 18+ and git (first run builds from source and may take a bit longer).
+
+Optional global install:
+
+```bash
+npm install -g github:FunkyBeatz/og-preview-cli
+og-preview localhost:3000
+```
 
 ## When you need this
 
@@ -48,9 +55,9 @@ By default you also get Discord and LinkedIn cards in the same run.
 
 | What you want | Command |
 | --- | --- |
-| Preview my local app | `npx og-preview localhost:3000` |
-| Check one platform only | `npx og-preview https://example.com --platform x` |
-| Open a visual HTML preview | `npx og-preview localhost:3000 --html --open` |
+| Preview my local app | `npx github:FunkyBeatz/og-preview-cli localhost:3000` |
+| Check one platform only | `npx github:FunkyBeatz/og-preview-cli https://example.com --platform x` |
+| Open a visual HTML preview | `npx github:FunkyBeatz/og-preview-cli localhost:3000 --html --open` |
 
 ## Is it safe?
 
@@ -63,9 +70,11 @@ By default you also get Discord and LinkedIn cards in the same run.
 | What happened | Quick fix |
 | --- | --- |
 | `npx: command not found` | Install [Node.js 18+](https://nodejs.org), then reopen your terminal and retry. |
+| `git: command not found` / clone fails | Install [git](https://git-scm.com), then retry. `npx github:` clones the repo. |
+| First `npx github:` run is slow | Expected: npm installs TypeScript and runs `prepare` (build). Later runs reuse the cache. |
 | Could not reach `localhost` / connection refused | Start your dev server first, then use the same port (`localhost:3000`, `:5173`, etc.). |
 | `broken_image` or `localhost_image` warning | Fix a 404/`og:image` URL, or for production use a public image host (localhost images are fine for local checks only). |
-| `Request timed out` | Raise the limit: `npx og-preview localhost:3000 --timeout 30000` (default is `10000` ms). |
+| `Request timed out` | Raise the limit: `npx github:FunkyBeatz/og-preview-cli localhost:3000 --timeout 30000` (default is `10000` ms). |
 
 <details>
 <summary><strong>Power user flags, diagnostics &amp; API (click to expand)</strong></summary>
@@ -129,28 +138,34 @@ Platform text limits used for truncation warnings:
 ### JSON mode
 
 ```bash
-npx og-preview localhost:3000 --json
+npx github:FunkyBeatz/og-preview-cli localhost:3000 --json
 ```
 
 ### HTML preview
 
 ```bash
-npx og-preview localhost:3000 --html --open
-npx og-preview localhost:3000 --html cards.html
+npx github:FunkyBeatz/og-preview-cli localhost:3000 --html --open
+npx github:FunkyBeatz/og-preview-cli localhost:3000 --html cards.html
 ```
 
 ### CI example
 
 ```bash
-npx og-preview https://staging.example.com --strict --json > og-report.json
+npx github:FunkyBeatz/og-preview-cli https://staging.example.com --strict --json > og-report.json
 ```
 
 `--strict` exits non-zero when any warning or error is present (including localhost image reminders on local URLs). Point CI at a public staging URL.
 
 ### Library API
 
+Distributed from GitHub only (the npm name `og-preview` belongs to another package). Install the CLI package, then import by its `package.json` name `og-preview-cli`:
+
+```bash
+npm install github:FunkyBeatz/og-preview-cli
+```
+
 ```js
-import { runPreview } from "og-preview";
+import { runPreview } from "og-preview-cli";
 
 const result = await runPreview({
   target: "localhost:3000",

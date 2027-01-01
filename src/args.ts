@@ -121,8 +121,8 @@ Options:
   --version, -v                    Show version
 
 Examples:
-  npx og-preview localhost:3000
-  npx og-preview https://example.com --platform x
-  npx og-preview :3000 --json --strict
-  npx og-preview localhost:5173 --html preview.html --open`;
+  npx github:FunkyBeatz/og-preview-cli localhost:3000
+  npx github:FunkyBeatz/og-preview-cli https://example.com --platform x
+  npx github:FunkyBeatz/og-preview-cli :3000 --json --strict
+  npx github:FunkyBeatz/og-preview-cli localhost:5173 --html preview.html --open`;
 }

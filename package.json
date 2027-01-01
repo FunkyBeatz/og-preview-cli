@@ -1,5 +1,5 @@
 {
-  "name": "og-preview",
+  "name": "og-preview-cli",
   "version": "1.0.0",
   "description": "Preview Open Graph and Twitter Card metadata for X, Discord, and LinkedIn before deploy",
   "type": "module",
