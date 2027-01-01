@@ -59,7 +59,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # Node 22 + npm 11: npm 10.x npx can fail github: installs with
+          # "GitFetcher requires an Arborist constructor to pack a tarball".
+          node-version: 22
+      - name: Upgrade npm for reliable github: installs
+        run: npm install -g npm@11
       - name: Smoke test npx github install
         shell: bash
         env:
