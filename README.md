@@ -1,6 +1,7 @@
 # og-preview
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![CI](https://github.com/FunkyBeatz/og-preview-cli/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FunkyBeatz/og-preview-cli/actions/workflows/ci.yml?query=branch%3Amain)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
 [![Zero deps](https://img.shields.io/badge/deps-0-success)](package.json)
 

@@ -26,7 +26,11 @@ describe("packaging / open-source boundaries", () => {
     const cliPath = join(root, "dist/cli.js");
     const source = readFileSync(cliPath, "utf8");
     assert.ok(source.startsWith("#!/usr/bin/env node"));
-    const mode = statSync(cliPath).mode & 0o111;
-    assert.ok(mode !== 0, "dist/cli.js should be executable");
+    // Windows does not preserve Unix execute bits the same way.
+    if (process.platform !== "win32") {
+      const mode = statSync(cliPath).mode & 0o111;
+      assert.ok(mode !== 0, "dist/cli.js should be executable");
+    }
   });
 });
+
