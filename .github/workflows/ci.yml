@@ -36,29 +36,51 @@ jobs:
       - name: Test
         run: npm test
 
-  # Run macOS serially: free/public macOS runners often cancel parallel queued jobs.
-  test-macos:
-    name: test (macos-latest, node ${{ matrix.node }})
+  # Chain macOS Node versions with needs so only one job is queued/runnable
+  # at a time (pending macOS matrix siblings were getting cancelled in queue).
+  test-macos-18:
+    name: test (macos-latest, node 18)
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        node: [18, 20, 22]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node }}
+          node-version: 18
           cache: npm
-      - name: Install
-        run: npm ci
-      - name: Typecheck
-        run: npm run typecheck
-      - name: Build
-        run: npm run build
-      - name: Test
-        run: npm test
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+
+  test-macos-20:
+    name: test (macos-latest, node 20)
+    needs: test-macos-18
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+
+  test-macos-22:
+    name: test (macos-latest, node 22)
+    needs: test-macos-20
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
 
   dist-freshness:
     name: dist freshness
