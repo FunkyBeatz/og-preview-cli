@@ -36,10 +36,10 @@ jobs:
       - name: Test
         run: npm test
 
-  # Public macOS runners are scarce; queued jobs are often cancelled after ~15m.
-  # Try macos-latest, then macos-13, then macos-14. continue-on-error keeps the
-  # workflow alive so a later attempt can succeed; macos-ok enforces one success.
-  test-macos:
+  # Public macOS capacity is scarce; queued jobs become "abandoned" after ~15m.
+  # Race macos-latest / macos-13 / macos-14 in parallel so one can acquire a
+  # runner. Each attempt runs Node 18/20/22. macos-ok requires one success.
+  test-macos-latest:
     name: test (macos-latest, node 18/20/22)
     runs-on: macos-latest
     continue-on-error: true
@@ -55,10 +55,8 @@ jobs:
         with:
           node-version: "22"
 
-  test-macos-retry-13:
+  test-macos-13:
     name: test (macos-13, node 18/20/22)
-    needs: test-macos
-    if: always() && needs.test-macos.result == 'cancelled'
     runs-on: macos-13
     continue-on-error: true
     steps:
@@ -73,10 +71,8 @@ jobs:
         with:
           node-version: "22"
 
-  test-macos-retry-14:
+  test-macos-14:
     name: test (macos-14, node 18/20/22)
-    needs: [test-macos, test-macos-retry-13]
-    if: always() && needs.test-macos.result != 'success' && needs.test-macos-retry-13.result != 'success'
     runs-on: macos-14
     continue-on-error: true
     steps:
@@ -93,15 +89,15 @@ jobs:
 
   macos-ok:
     name: macOS tests passed
-    needs: [test-macos, test-macos-retry-13, test-macos-retry-14]
+    needs: [test-macos-latest, test-macos-13, test-macos-14]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Require at least one successful macOS attempt
         env:
-          R1: ${{ needs.test-macos.result }}
-          R2: ${{ needs.test-macos-retry-13.result }}
-          R3: ${{ needs.test-macos-retry-14.result }}
+          R1: ${{ needs.test-macos-latest.result }}
+          R2: ${{ needs.test-macos-13.result }}
+          R3: ${{ needs.test-macos-14.result }}
         run: |
           echo "macOS attempt results: $R1 $R2 $R3"
           for r in "$R1" "$R2" "$R3"; do
@@ -109,7 +105,7 @@ jobs:
               exit 0
             fi
           done
-          echo "All macOS attempts failed or were cancelled"
+          echo "All macOS attempts failed, cancelled, or abandoned"
           exit 1
 
   dist-freshness:
