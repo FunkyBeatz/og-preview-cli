@@ -19,7 +19,7 @@ describe("packaging / open-source boundaries", () => {
 
   it("LICENSE copyright is FunkyBeatz", () => {
     const license = readFileSync(join(root, "LICENSE"), "utf8");
-    assert.match(license, /Copyright \(c\) 2026 FunkyBeatz/);
+    assert.match(license, /Copyright \(c\) 2026-2027 FunkyBeatz/);
   });
 
   it("built CLI has shebang and is executable", () => {
